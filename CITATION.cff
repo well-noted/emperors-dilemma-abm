@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this model, please cite it as below, with the original Mesa model and the paper it is built on."
+type: software
+title: "The Emperor's Dilemma"
+version: "1.0.0"
+authors:
+  - family-names: "Tuoti"
+    given-names: "Thomas"
+license: Apache-2.0
+repository-code: "https://github.com/well-noted/emperors-dilemma-abm"
+keywords:
+  - "social norms"
+  - "false enforcement"
+  - "agent-based model"
+  - "NetLogo"
+  - "Mesa"
+abstract: "How a norm that almost nobody believes in can take over a population: a NetLogo translation of the Mesa model by Aman Bihari."
+references:
+  - type: software
+    title: "The Emperor's Dilemma"
+    authors:
+      - family-names: "Bihari"
+        given-names: "Aman"
+    year: 2026
+    repository-code: "https://github.com/mesa/mesa-examples/tree/main/examples/emperor_dilemma"
+    license: Apache-2.0
+  - type: article
+    title: "The Emperor's Dilemma: A Computational Model of Self-Enforcing Norms"
+    authors:
+      - family-names: "Centola"
+        given-names: "Damon"
+      - family-names: "Willer"
+        given-names: "Robb"
+      - family-names: "Macy"
+        given-names: "Michael"
+    year: 2005
+    journal: "American Journal of Sociology"
+    volume: 110
+    issue: 4
+    start: 1009
+    end: 1040
+    doi: 10.1086/427321

@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.4" snapToGrid="true">
+  <code><![CDATA[;; Translated from the Mesa model emperor_dilemma.
+
+breed [emperor-agents emperor-agent]  ;; An agent in the Emperor's Dilemma model.
+
+emperor-agents-own [private-belief conviction my-k compliance enforcement]
+
+to setup
+  ;; Initializes the EmperorModel.
+  ;;
+  ;; Args:
+  ;;     width (int): Width of the grid. Defaults to 25.
+  ;;     height (int): Height of the grid. Defaults to 25.
+  ;;     fraction_true_believers (float): Fraction of true believers. Defaults to 0.05.
+  ;;     k (float): Enforcement cost. Defaults to 0.125.
+  ;;     homophily (bool): Whether to cluster believers. Defaults to False.
+  ;;     rng (int): Random seed. Defaults to None.
+  clear-all
+  ;; the app draws on white
+  with-local-randomness [ ask patches [ set pcolor white ] ]
+  init-agents
+  draw
+  reset-ticks
+end
+
+to go
+  ;; Executes one step of the model.
+  ;;
+  ;; Shuffles agents and activates them (random order), then collects data.
+  ask emperor-agents [ emperor-agent-step ]
+  draw
+  tick
+end
+
+to-report compute-compliance
+  ;; Computes the compliance rate of the population.
+  if not any? emperor-agents [ report 0 ]
+  report count emperor-agents with [compliance = 1] / count emperor-agents
+end
+
+to-report compute-enforcement
+  ;; Computes the enforcement rate of the population.
+  if not any? emperor-agents [ report 0 ]
+  report count emperor-agents with [enforcement = 1] / count emperor-agents
+end
+
+to-report compute-false-enforcement
+  ;; Computes the false enforcement rate.
+  ;;
+  ;; This is defined as the fraction of disbelievers who are enforcing the norm.
+  let disbelievers emperor-agents with [private-belief = -1]
+  if not any? disbelievers [ report 0 ]
+  report count disbelievers with [enforcement = 1] / count disbelievers
+end
+
+to init-agents
+  ;; Initializes agents and places them on the grid.
+  ;;
+  ;; Distributes true believers either randomly or in a cluster based on the
+  ;; homophily setting.
+  let num-agents world-width * world-height
+  let num-believers int (num-agents * fraction-true-believers)
+  let all-coords patches
+  let believer-coords no-patches
+  ifelse homophily [
+    ;; Pick a random center point
+    let center-x random world-width
+    let center-y random world-height
+    let start-x center-x - floor (int (num-believers ^ 0.5) / 2)
+    let start-y center-y - floor (int (num-believers ^ 0.5) / 2)
+    foreach range num-believers [ i ->
+      let bx (start-x + i mod int (num-believers ^ 0.5 + 1)) mod world-width
+      let by (start-y + floor (i / int (num-believers ^ 0.5 + 1))) mod world-height
+      set believer-coords (patch-set believer-coords (patch bx by))
+    ]
+  ] [
+    set believer-coords n-of num-believers all-coords
+  ]
+  ask all-coords [
+    let p-belief 0
+    let the-conviction 0
+    ifelse member? self believer-coords [
+      set p-belief 1
+      set the-conviction 1.0
+    ] [
+      set p-belief -1
+      set the-conviction 0.01 + random-float (0.38 - 0.01)
+    ]
+    sprout-emperor-agents 1 [
+      set private-belief p-belief
+      set conviction the-conviction
+      set my-k k
+      set compliance private-belief
+      set enforcement 0
+    ]
+  ]
+end
+
+to emperor-agent-step  ;; emperor-agent procedure
+  ;; Executes one step of the agent.
+  ;;
+  ;; Calculates social pressure from neighbors and updates compliance and
+  ;; enforcement states based on conviction and costs.
+  ;; 1. Observe Neighbors
+  let the-neighbors emperor-agents-on neighbors
+  let num-neighbors count the-neighbors
+  if num-neighbors > 0 [
+    ;; 2. Calculate Social Pressure (Eq 1)
+    let sum-enforcement sum [enforcement] of the-neighbors
+    let pressure (- private-belief) / num-neighbors * sum-enforcement
+    ifelse pressure > conviction [
+      set compliance (- private-belief)
+    ] [
+      set compliance private-belief
+    ]
+    ;; 3. Enforcement Decision (Eq 2 & 3)
+    let deviant-neighbors count the-neighbors with [compliance != [private-belief] of myself]
+    let w-i deviant-neighbors / num-neighbors
+    (ifelse compliance != private-belief and pressure > conviction + my-k [
+      set enforcement (- private-belief)
+    ] compliance = private-belief and conviction * w-i > my-k [
+      set enforcement private-belief
+    ] [
+      set enforcement 0
+    ])
+  ]
+end
+
+to draw
+  ;; The view as the Mesa model's app draws it (emperor_portrayal in app.py).
+  ;; It takes no number from the random generator, so the model's results do not depend on it.
+  with-local-randomness [
+    ask emperor-agents [
+      set shape "square"
+      (ifelse compliance = 1 [
+        ifelse enforcement = 1 [
+          set color [105 105 105]  ;; dimgray
+        ] [
+          set color [240 248 255]  ;; #F0F8FF
+        ]
+      ] enforcement = -1 [
+        set color black
+      ] [
+        set color [211 211 211]  ;; lightgray
+      ])
+    ]
+  ]
+end
+]]></code>
+  <widgets>
+    <view x="270" wrappingAllowedX="true" y="10" frameRate="30.0" minPycor="0" height="479" showTickCounter="true" patchSize="19.0" fontSize="10" wrappingAllowedY="true" width="479" tickCounterLabel="ticks" maxPycor="24" updateMode="1" maxPxcor="24" minPxcor="0"></view>
+    <button x="10" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="120" display="setup">setup</button>
+    <button x="140" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="120" display="go">go</button>
+    <slider x="10" step="0.01" y="60" max="1.0" width="250" display="fraction-true-believers" height="50" min="0.0" direction="Horizontal" default="0.05" variable="fraction-true-believers"></slider>
+    <slider x="10" step="0.025" y="115" max="0.5" width="250" display="k" height="50" min="0.0" direction="Horizontal" default="0.125" variable="k"></slider>
+    <switch x="10" y="170" height="40" on="false" variable="homophily" width="250" display="homophily"></switch>
+    <monitor x="10" precision="3" y="215" height="60" fontSize="11" width="120" display="Compliance">compute-compliance</monitor>
+    <monitor x="140" precision="3" y="215" height="60" fontSize="11" width="120" display="Enforcement">compute-enforcement</monitor>
+    <monitor x="10" precision="3" y="280" height="60" fontSize="11" width="120" display="False Enforcement">compute-false-enforcement</monitor>
+    <plot x="10" autoPlotX="true" yMax="1.0" autoPlotY="true" yAxis="" y="345" xMin="0.0" height="220" legend="true" xMax="10.0" yMin="0.0" width="250" xAxis="ticks" display="metrics">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="Compliance" color="-13852628" legend="true">
+        <setup></setup>
+        <update>plot compute-compliance</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Enforcement" color="-2742488" legend="true">
+        <setup></setup>
+        <update>plot compute-enforcement</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="False Enforcement" color="-14714956" legend="true">
+        <setup></setup>
+        <update>plot compute-false-enforcement</update>
+      </pen>
+    </plot>
+  </widgets>
+  <info><![CDATA[## What is it?
+
+This model shows how a norm that almost nobody believes in can still take over a population.
+
+Most agents privately reject the norm, and a few true believers support it. Every agent watches its eight neighbors. When enough of them enforce the norm, an agent gives in and complies; when the pressure is stronger still, it begins to enforce the norm on others -- even though it privately rejects it. That last behavior is called false enforcement.
+
+The idea and the rules come from Centola, Willer, and Macy (2005). This NetLogo model is a translation of a Mesa model written in Python by Aman Bihari.
+
+## Where it came from
+
+This model was translated from the Mesa model `emperor_dilemma` deterministically: a compiler read the Python source and wrote the NetLogo code by fixed rules, so the same source always gives the same NetLogo code. No language model took part in the translation, and nobody has edited the code or the interface by hand. Only this Info tab was written afterward.
+
+The compiler is being tested for an upcoming version of the Logos modeling software: https://github.com/well-noted/Logos
+
+The source is in the Mesa project's collection of examples, at commit `4b6ab1d7`:
+
+https://github.com/mesa/mesa-examples/tree/4b6ab1d7c9a8c35d4792c14b822a4765a27b91a0/examples/emperor_dilemma
+
+The three files the compiler read, each with its SHA-256:
+
+- `model.py` -- `90ad0efc2ec44278125953db503dd2bcabf7fdd1c676250426ac039a85f8f696`
+
+- `agents.py` -- `3160d60ee204773fa2a42347387eb40831f6d39e08698eb59133f420235ec452`
+
+- `app.py` -- `943aa53156bb82132403aa3d57c7c6a8530bc0d7ac7adac6008b8b6cdb624b99`
+
+## How the view is drawn
+
+The procedure `draw` colors the agents as the original's app does (the function `emperor_portrayal` in `app.py`). It runs at the end of `setup` and before each tick, and it does not change the model's random numbers.
+
+<table>
+<tr><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">Color</th><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">What the agent is doing</th></tr>
+<tr><td style="background-color:#696969;color:#ffffff;padding:4px 10px">dark gray</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">complies with the norm, and enforces it</td></tr>
+<tr><td style="background-color:#f0f8ff;color:#111111;padding:4px 10px">pale blue</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">complies with the norm, but does not enforce it</td></tr>
+<tr><td style="background-color:#000000;color:#ffffff;padding:4px 10px">black</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">does not comply, and enforces against the norm</td></tr>
+<tr><td style="background-color:#d3d3d3;color:#111111;padding:4px 10px">light gray</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">does not comply, and does not enforce</td></tr>
+</table>
+
+## How well it matches Mesa
+
+The original Mesa model and this translation were run many times each, and their results were compared. **No difference was detected.**
+
+<table>
+<tr><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">Settings</th><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">Runs in each tool</th><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">Tests with no difference detected</th><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">Smallest p-value</th></tr>
+<tr><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">the model's own</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">20</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">30 of 30</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.0123</td></tr>
+<tr><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">the model's own</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">500</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">30 of 30</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.2576</td></tr>
+<tr><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px"><code>homophily</code> on</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">20</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">30 of 30</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.0335</td></tr>
+<tr><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">a grid of 40 by 25</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">20</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">30 of 30</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.1745</td></tr>
+</table>
+
+**What was compared.** Compliance, enforcement, and false enforcement, at nine points along the run and at its end. Every run was cut at 50 steps, since the model never stops by itself.
+
+**The test.** A two-sample Kolmogorov-Smirnov test with exact p-values, at a level of 0.01 over all 30 tests together, so that each p-value is held to 0.000333.
+
+**Where the runs end up.** The means after 50 steps, over the 500 runs in each tool:
+
+<table>
+<tr><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">Measure</th><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">Mesa</th><th style="background-color:#e6e6e6;color:#111111;padding:4px 10px">NetLogo</th></tr>
+<tr><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">compliance</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.985</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.986</td></tr>
+<tr><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">enforcement</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.933</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.933</td></tr>
+<tr><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">false enforcement</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.979</td><td style="background-color:#f4f4f4;color:#1a1a1a;padding:4px 10px">0.980</td></tr>
+</table>
+
+**What this does not show.** The match is statistical. The two tools draw their random numbers differently, so the same seed gives a different run in each. A comparison of 20 runs finds only large differences; that is why the model's own settings were also run 500 times.
+
+**When it was done.** These comparisons came before the drawing was added. The 20 NetLogo runs at the model's own settings were then repeated with the drawing in place, and they gave the same numbers.
+
+**If you repeat it.** The original draws from two of Python's random generators. Give them different seeds: with one seed for both, the original's first step comes out differently, and the two tools no longer agree there.
+
+*Versions: Mesa 3.5.2 on Python 3.12.6, NetLogo 7.0.4, and SciPy 1.14.1.*
+
+## Random numbers
+
+The source draws random numbers in four places. Here every draw comes from NetLogo's one generator, so `random-seed` sets all of them. In the source, two of the four come from a generator that the model's own seed does not set, so the same seed there can give different runs.
+
+- `self.random.randint` (`model.py`, line 76; the model's generator) is `random world-width`
+
+- `self.random.randint` (`model.py`, line 77; the model's generator) is `random world-height`
+
+- `random.sample` (`model.py`, line 87; Python's shared generator) is `n-of num-believers all-coords`
+
+- `random.uniform` (`model.py`, line 95; Python's shared generator) is `0.01 + random-float (0.38 - 0.01)`
+
+## What is different
+
+The original takes the grid's `width` and `height` as parameters. Here the grid is the NetLogo world, so its size is set in the view's settings. It starts at 25 by 25, the original model's own default; the original's app opens a new run at 40 by 25.
+
+## How to cite
+
+Tuoti, T. (2026). *The Emperor's Dilemma* (version 1.0.0) [NetLogo model, translated from the Mesa model by A. Bihari]. GitHub: https://github.com/well-noted/emperors-dilemma-abm.
+
+Please also cite the original Mesa model, and the paper it is built on:
+
+Bihari, A. (2026). *The Emperor's Dilemma* [Mesa model]. Mesa Examples. https://github.com/mesa/mesa-examples/tree/main/examples/emperor_dilemma
+
+Centola, D., Willer, R., and Macy, M. (2005). The Emperor's Dilemma: A Computational Model of Self-Enforcing Norms. *American Journal of Sociology* 110(4): 1009-1040. doi:10.1086/427321
+
+## Credits and references
+
+**The original Mesa model**
+
+- Written by Aman Bihari (GitHub: codebreaker32), and added to Mesa Examples on January 8, 2026: https://github.com/mesa/mesa-examples/pull/295
+
+- Later changes by Jan Kwakkel (GitHub: quaquel) and dietcoke-17.
+
+**Source for the model**
+
+- Centola, D., Willer, R., and Macy, M. (2005). The Emperor's Dilemma: A Computational Model of Self-Enforcing Norms. *American Journal of Sociology* 110(4): 1009-1040. doi:10.1086/427321
+
+**Software**
+
+- NetLogo 7.0.4. Wilensky, U. (1999). NetLogo. Center for Connected Learning and Computer-Based Modeling, Northwestern University. https://ccl.northwestern.edu/netlogo/
+
+- Mesa 3.5.2. ter Hoeven, E., Kwakkel, J., Hess, V., Pike, T., Wang, B., rht, and Kazil, J. (2025). Mesa 3: Agent-based modeling with Python in 2025. *Journal of Open Source Software* 10(107): 7668. doi:10.21105/joss.07668
+
+- Logos modeling software, for the compiler that made the translation: https://github.com/well-noted/Logos
+
+## Copyright and license
+
+Copyright 2022 Core Mesa Team and contributors (the original Mesa model).
+
+Copyright 2026 Thomas Tuoti (the NetLogo translation).
+
+Licensed under the Apache License, Version 2.0, the license of the original. You may not use this model except in compliance with the License. A copy is in the file `LICENSE` that comes with the model, and at https://www.apache.org/licenses/LICENSE-2.0
+
+**Changes from the original:** the model was translated from Python to NetLogo, its app became a NetLogo interface, and this Info tab was written for it.
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+]]></info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="square" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true"></rectangle>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup repeat 20 [ go ]</previewCommands>
+</model>
